@@ -19,7 +19,6 @@
 #include "Engine/World.h"
 #include "Engine/Engine.h"
 #include "Engine/Level.h"
-#include "Particles/Emitter.h"
 #include "Sound/AmbientSound.h"
 #include "Sound/AudioVolume.h"
 #include "Kismet/GameplayStatics.h"
@@ -460,7 +459,7 @@ bool UActorIOSubsystemBase::ExecuteCommand(UObject* Target, const TCHAR* Str, FO
      *   - Return success/failure properly.
      */
 
-#if UE_VERSION_NEWER_THAN(5, 8, ENGINE_PATCH_VERSION) // <- patch version doesn't matter
+#if UE_VERSION_NEWER_THAN(5, 9, ENGINE_PATCH_VERSION) // <- patch version doesn't matter
 #error "Review latest implementation of UObject::CallFunctionByNameWithString then update UE version comparison."
 #endif
 
@@ -899,7 +898,15 @@ void UActorIOSubsystemBase::RegisterNativeFunctionsForObject(AActor* InObject, F
     // Effect Actors
     //==================================
 
-    if (InObject->IsA<AEmitter>())
+    // AEmitter moved to the Cascade plugin in UE 5.9: compared by class name to avoid a dependency to it (any engine version).
+    // Walking up the class hierarchy keeps subclasses (camera lens effects) working.
+    bool bIsEmitter = false;
+    for (const UClass* Class = InObject->GetClass(); Class && !bIsEmitter; Class = Class->GetSuperClass())
+    {
+        bIsEmitter = Class->GetFName() == TEXT("Emitter");
+    }
+
+    if (bIsEmitter)
     {
         FunctionRegistry.RegisterFunction(FActorIOFunction()
             .SetId(TEXT("AEmitter::Activate"))
